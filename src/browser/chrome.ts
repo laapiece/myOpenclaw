@@ -245,12 +245,25 @@ export async function launchOpenClawChrome(
       "--no-first-run",
       "--no-default-browser-check",
       "--disable-sync",
-      "--disable-background-networking",
-      "--disable-component-update",
-      "--disable-features=Translate,MediaRouter",
       "--disable-session-crashed-bubble",
       "--hide-crash-restore-bubble",
       "--password-store=basic",
+      // Anti-detection: remove the AutomationControlled feature flag that sites check
+      "--disable-blink-features=AutomationControlled",
+      // Anti-detection: suppress the "Chrome is being controlled by automated software" bar
+      "--disable-infobars",
+      // Anti-detection: realistic window size matching a common laptop resolution
+      "--window-size=1366,768",
+      // Anti-detection: set language to match the navigator.languages we spoof in JS
+      "--lang=en-US,en",
+      // Anti-detection: disable service auto-run detection artifacts
+      "--no-service-autorun",
+      // Anti-detection: disable the component extensions with background pages that differ
+      // from a normal user session (NaCl manifest, etc.)
+      "--disable-default-apps",
+      // Anti-detection: prevent Chrome from adding itself to the system media keys which
+      // can expose automation to OS-level fingerprinting
+      "--disable-features=MediaRouter,CalculateNativeWinOcclusion",
     ];
 
     if (resolved.headless) {

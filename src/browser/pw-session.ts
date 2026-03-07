@@ -18,6 +18,7 @@ import {
   assertBrowserNavigationResultAllowed,
   withBrowserNavigationPolicy,
 } from "./navigation-guard.js";
+import { STEALTH_SCRIPT } from "./stealth-patches.js";
 
 export type BrowserConsoleMessage = {
   type: string;
@@ -297,6 +298,10 @@ function observeContext(context: BrowserContext) {
   }
   observedContexts.add(context);
   ensureContextState(context);
+
+  // Inject stealth patches before any page scripts on every new navigation in this context.
+  // Best-effort: if addInitScript fails (e.g. extension relay contexts), we continue anyway.
+  void context.addInitScript(STEALTH_SCRIPT).catch(() => {});
 
   for (const page of context.pages()) {
     ensurePageState(page);

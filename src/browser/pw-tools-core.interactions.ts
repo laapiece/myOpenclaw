@@ -15,6 +15,22 @@ type TargetOpts = {
   targetId?: string;
 };
 
+/**
+ * Returns a randomized delay in milliseconds drawn from a normal distribution,
+ * mimicking the variability in a real human's reaction time between keystrokes
+ * or between a mouse button press and release.
+ *
+ * Uses the Box-Muller transform to convert two uniform samples into a
+ * normally-distributed value centred on `mean` with standard deviation `std`.
+ * The result is clamped so it is always ≥ `min`.
+ */
+function humanDelay(mean = 95, std = 38, min = 25): number {
+  const u = 1 - Math.random();
+  const v = Math.random();
+  const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+  return Math.max(min, Math.round(mean + z * std));
+}
+
 async function getRestoredPageForTarget(opts: TargetOpts) {
   const page = await getPageForTargetId(opts);
   ensurePageState(page);
@@ -70,17 +86,31 @@ export async function clickViaPlaywright(opts: {
   const locator = refLocator(page, ref);
   const timeout = resolveInteractionTimeoutMs(opts.timeoutMs);
   try {
+    // Randomise click position within the central 40 % of the element so the
+    // pointer never lands exactly at the geometric centre, which is a bot signal.
+    const box = await locator.boundingBox().catch(() => null);
+    const position = box
+      ? {
+          x: box.width * (0.3 + Math.random() * 0.4),
+          y: box.height * (0.3 + Math.random() * 0.4),
+        }
+      : undefined;
+
     if (opts.doubleClick) {
       await locator.dblclick({
         timeout,
         button: opts.button,
         modifiers: opts.modifiers,
+        position,
+        delay: humanDelay(60, 20, 20),
       });
     } else {
       await locator.click({
         timeout,
         button: opts.button,
         modifiers: opts.modifiers,
+        position,
+        delay: humanDelay(60, 20, 20),
       });
     }
   } catch (err) {
@@ -182,7 +212,11 @@ export async function typeViaPlaywright(opts: {
   try {
     if (opts.slowly) {
       await locator.click({ timeout });
-      await locator.type(text, { timeout, delay: 75 });
+      // Type each character individually with a normally-distributed inter-key delay
+      // so the keystroke cadence looks human rather than a fixed 75 ms metronome.
+      for (const char of text) {
+        await page.keyboard.type(char, { delay: humanDelay(95, 38, 25) });
+      }
     } else {
       await locator.fill(text, { timeout });
     }
